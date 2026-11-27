@@ -7,7 +7,8 @@ This is a learning project. It is not a medical tool and should not be used for 
 **Live demo:** https://huggingface.co/spaces/baharkarami/diabetes-prediction
 
 <p align="center">
-  <img src="images/app.png" width="750" alt="Screenshot of the Streamlit app"/>
+  <img src="images/app-1.png" width="750" alt="Screenshot of the Streamlit app (inputs section)"/>
+  <img src="images/app-2.png" width="750" alt="Screenshot of the Streamlit app (result section)"/>
 </p>
 
 ---
@@ -27,7 +28,7 @@ My first version of this project had a few problems: the missing values were fil
 
 ## Dataset
 
-[Pima Indians Diabetes Dataset](https://www.kaggle.com/datasets/uciml/pima-indians-diabetes-database): 768 patients, 8 numeric features, and a target called `Outcome` (0 = not diabetic, 1 = diabetic). About 65% of the patients are non-diabetic.
+[Pima Indians Diabetes Dataset]: 768 patients, 8 numeric features, and a target called `Outcome` (0 = not diabetic, 1 = diabetic). About 65% of the patients are non-diabetic.
 
 Features: Pregnancies, Glucose, BloodPressure, SkinThickness, Insulin, BMI, DiabetesPedigreeFunction, Age.
 
