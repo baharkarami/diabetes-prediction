@@ -1,0 +1,6 @@
+# everything the app needs, plus what the notebook uses
+-r requirements.txt
+matplotlib
+seaborn
+jupyter
+ipykernel

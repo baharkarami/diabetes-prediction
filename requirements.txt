@@ -1,7 +1,13 @@
-pandas
+# --- needed to run the app ---
+streamlit==1.58.0
+joblib==1.5.3
+# the saved models are tied to this scikit-learn version, so keep it exact
+scikit-learn==1.9.0
+pandas==3.0.3
+numpy==2.4.6
+
+# --- only needed for the notebook ---
 matplotlib
-numpy
-scikit-learn
-xgboost
-joblib
-streamlit
+seaborn
+jupyter
+ipykernel

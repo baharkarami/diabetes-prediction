@@ -1,63 +1,48 @@
-import streamlit as st
-import numpy as np
+import os
+
 import joblib
-import  os
+import numpy as np
+import pandas as pd
+import streamlit as st
 
+# paths are built from this file's location, so the app works from any folder
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_DIR = os.path.join(BASE_DIR, "models")
 
-BASE_DIR = os.path.dirname(os.path.dirname(__file__))
+FEATURES = ["Pregnancies", "Glucose", "BloodPressure", "SkinThickness",
+            "Insulin", "BMI", "DiabetesPedigreeFunction", "Age"]
 
-# -------------------------
-# Page Config
-# -------------------------
-st.set_page_config(
-    page_title="Diabetes Prediction AI",
-    page_icon="🩺",
-    layout="centered"
-)
+# in the dataset, a 0 in these columns means "not measured"
+ZERO_AS_MISSING = ["Glucose", "BloodPressure", "SkinThickness", "Insulin", "BMI"]
 
-# -------------------------
-# Load Models
-# -------------------------
-models = {
-    "Logistic Regression": joblib.load(os.path.join("models", "logistic_regression_model.pkl")),
-    "Random Forest": joblib.load(os.path.join("models", "random_forest_model.pkl")),
-    "SVM": joblib.load(os.path.join("models", "svm_model.pkl")),
-    "Gradient Boosting": joblib.load(os.path.join("models", "gradient_boosting_model.pkl")),
-    "XGBoost": joblib.load(os.path.join(BASE_DIR, "models", "xgboost_model.pkl"))
+MODEL_FILES = {
+    "Logistic Regression": "logistic_regression_model.pkl",
+    "Random Forest": "random_forest_model.pkl",
+    "Gradient Boosting": "gradient_boosting_model.pkl",
+    "SVM": "svm_model.pkl",
 }
 
-# -------------------------
-# Header
-# -------------------------
-st.markdown(
-    "<h1 style='text-align: center; color: #2E86C1;'>🩺 Diabetes Prediction System</h1>",
-    unsafe_allow_html=True
-)
+st.set_page_config(page_title="Diabetes Prediction", page_icon="⚕️", layout="centered")
 
-st.markdown(
-    "<p style='text-align: center;'>Machine Learning powered medical diagnosis assistant</p>",
-    unsafe_allow_html=True
-)
+
+@st.cache_resource
+def load_models():
+    # each file is a full pipeline: imputer + scaler + model
+    return {name: joblib.load(os.path.join(MODEL_DIR, file))
+            for name, file in MODEL_FILES.items()}
+
+
+models = load_models()
+
+st.title("⚕️ Diabetes Prediction")
+st.write("A learning project with four machine learning models. "
+         "It is not a medical tool and should not be used for real health decisions.")
 
 st.divider()
 
-# -------------------------
-# Sidebar - Model selection
-# -------------------------
-st.sidebar.title("⚙️ Settings")
-
-model_choice = st.sidebar.selectbox(
-    "Choose Model",
-    ["All Models"] + list(models.keys())
-)
-
-st.sidebar.markdown("---")
-st.sidebar.info("Enter patient details to predict diabetes risk.")
-
-# -------------------------
-# Inputs (Main UI)
-# -------------------------
-st.subheader("📋 Patient Information")
+st.subheader("Patient information")
+st.caption("If a measurement is unknown, enter 0 for Glucose, Blood Pressure, "
+           "Skin Thickness, Insulin or BMI. It will be treated as missing.")
 
 col1, col2 = st.columns(2)
 
@@ -73,56 +58,34 @@ with col2:
     dpf = st.number_input("Diabetes Pedigree Function", 0.0, 2.5, 0.5)
     age = st.number_input("Age", 1, 100, 30)
 
-user_data = np.array([[pregnancies, glucose, blood_pressure,
-                       skin_thickness, insulin, bmi, dpf, age]])
+# the models were trained with NaN instead of 0, so I convert here too
+user_data = pd.DataFrame(
+    [[pregnancies, glucose, blood_pressure, skin_thickness, insulin, bmi, dpf, age]],
+    columns=FEATURES,
+)
+user_data[ZERO_AS_MISSING] = user_data[ZERO_AS_MISSING].replace(0, np.nan)
 
 st.divider()
 
-# -------------------------
-# Predict Button
-# -------------------------
-predict_btn = st.button("🔍 Predict Diabetes Risk")
+if st.button("Predict"):
+    st.subheader("Results")
+    st.caption("Models are sorted by confidence, the most confident one first. "
+               "A confident model can still be wrong.")
 
-# -------------------------
-# Prediction Logic
-# -------------------------
-if predict_btn:
+    results = []
+    for name, model in models.items():
+        prob_diabetic = model.predict_proba(user_data)[0][1]
+        is_diabetic = prob_diabetic >= 0.5
+        # confidence = probability of the class the model chose
+        confidence = prob_diabetic if is_diabetic else 1 - prob_diabetic
+        results.append((name, is_diabetic, confidence))
 
-    st.subheader("📊 Prediction Results")
+    results.sort(key=lambda r: r[2], reverse=True)
 
-    if model_choice == "All Models":
-
-        for name, model in models.items():
-            pred = model.predict(user_data)[0]
-
-            if hasattr(model, "predict_proba"):
-                prob = model.predict_proba(user_data)[0][1] * 100
-            else:
-                prob = None
-
-            if pred == 1:
-                st.error(f"🔴 {name}: Diabetic")
-            else:
-                st.success(f"🟢 {name}: Not Diabetic")
-
-            if prob is not None:
-                st.info(f"Confidence: {prob:.2f}%")
-
-            st.markdown("---")
-
-    else:
-        model = models[model_choice]
-        pred = model.predict(user_data)[0]
-
-        if hasattr(model, "predict_proba"):
-            prob = model.predict_proba(user_data)[0][1] * 100
+    for name, is_diabetic, confidence in results:
+        if is_diabetic:
+            st.error(f"🔴 {name}: Diabetic")
         else:
-            prob = None
-
-        if pred == 1:
-            st.error("🔴 Result: Diabetic")
-        else:
-            st.success("🟢 Result: Not Diabetic")
-
-        if prob is not None:
-            st.metric(label="Confidence Score", value=f"{prob:.2f}%")
+            st.success(f"🟢 {name}: Not diabetic")
+        st.info(f"Confidence: {confidence * 100:.2f}%")
+        st.markdown("---")
